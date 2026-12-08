@@ -1,0 +1,36 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Return xmlns="http://www.irs.gov/efile" returnVersion="2024v5.2">
+  <ReturnHeader>
+    <ReturnTs>2026-01-10T10:00:00-05:00</ReturnTs>
+    <TaxPeriodEndDt>2024-12-31</TaxPeriodEndDt>
+    <PreparerFirmGrp><PreparerFirmEIN>111111111</PreparerFirmEIN></PreparerFirmGrp>
+    <ReturnTypeCd>990</ReturnTypeCd>
+    <TaxPeriodBeginDt>2024-01-01</TaxPeriodBeginDt>
+    <Filer>
+      <EIN>012345678</EIN>
+      <BusinessName><BusinessNameLine1Txt>HELPING HANDS INC</BusinessNameLine1Txt></BusinessName>
+      <USAddress><StateAbbreviationCd>NJ</StateAbbreviationCd><ZIPCd>07001</ZIPCd></USAddress>
+    </Filer>
+    <TaxYr>2024</TaxYr>
+  </ReturnHeader>
+  <ReturnData documentCnt="2">
+    <IRS990 documentId="IRS990">
+      <AmendedReturnInd referenceDocumentId="Changes">X</AmendedReturnInd>
+      <CYTotalRevenueAmt>1000</CYTotalRevenueAmt>
+      <CYTotalExpensesAmt>400</CYTotalExpensesAmt>
+      <CYRevenuesLessExpensesAmt>600</CYRevenuesLessExpensesAmt>
+      <TotalAssetsEOYAmt>500</TotalAssetsEOYAmt>
+      <TotalLiabilitiesEOYAmt>0</TotalLiabilitiesEOYAmt>
+      <NetAssetsOrFundBalancesEOYAmt>400</NetAssetsOrFundBalancesEOYAmt>
+      <WebsiteAddressTxt>N/A</WebsiteAddressTxt>
+      <ScheduleBRequiredInd referenceDocumentName="IRS990ScheduleB">true</ScheduleBRequiredInd>
+      <LobbyingActivitiesInd referenceDocumentName="IRS990ScheduleC">1</LobbyingActivitiesInd>
+      <Form990PartVIISectionAGrp><PersonNm>ANN LEE</PersonNm><ReportableCompFromOrgAmt>0</ReportableCompFromOrgAmt></Form990PartVIISectionAGrp>
+      <Form990PartVIISectionAGrp><PersonNm>BOB RAY</PersonNm><ReportableCompFromOrgAmt>50000</ReportableCompFromOrgAmt></Form990PartVIISectionAGrp>
+      <Form990PartVIISectionAGrp><BusinessName><BusinessNameLine1Txt>TRUST CO</BusinessNameLine1Txt></BusinessName><ReportableCompFromOrgAmt>0</ReportableCompFromOrgAmt></Form990PartVIISectionAGrp>
+    </IRS990>
+    <IRS990ScheduleB documentId="IRS990ScheduleB">
+      <ContributorInformationGrp><TotalContributionsAmt>RESTRICTED</TotalContributionsAmt></ContributorInformationGrp>
+    </IRS990ScheduleB>
+  </ReturnData>
+</Return>

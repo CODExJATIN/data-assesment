@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Return xmlns="http://www.irs.gov/efile" returnVersion="2024v5.0">
+  <ReturnHeader>
+    <ReturnTs>2025-12-20T10:00:00-05:00</ReturnTs>
+    <TaxPeriodEndDt>2025-06-30</TaxPeriodEndDt>
+    <ReturnTypeCd>990EZ</ReturnTypeCd>
+    <TaxPeriodBeginDt>2024-07-01</TaxPeriodBeginDt>
+    <Filer>
+      <EIN>987654321</EIN>
+      <BusinessName><BusinessNameLine1Txt>Small Club</BusinessNameLine1Txt></BusinessName>
+      <USAddress><StateAbbreviationCd>TX</StateAbbreviationCd><ZIPCd>750871234</ZIPCd></USAddress>
+    </Filer>
+    <TaxYr>2024</TaxYr>
+  </ReturnHeader>
+  <ReturnData documentCnt="1">
+    <IRS990EZ documentId="IRS990EZ">
+      <TotalRevenueAmt>200</TotalRevenueAmt>
+      <TotalExpensesAmt>250</TotalExpensesAmt>
+      <ExcessOrDeficitForYearAmt>-50</ExcessOrDeficitForYearAmt>
+      <Form990TotalAssetsGrp><EOYAmt>90</EOYAmt></Form990TotalAssetsGrp>
+    </IRS990EZ>
+  </ReturnData>
+</Return>
