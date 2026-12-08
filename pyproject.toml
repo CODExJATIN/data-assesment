@@ -1,0 +1,31 @@
+[project]
+name = "irs990"
+version = "0.1.0"
+description = "Explore, parse and load IRS Form 990 e-file XML returns"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "streamlit>=1.68.0",
+]
+
+[project.scripts]
+irs990-explore = "irs990.explore.cli:main"
+irs990-dashboard = "irs990.explore.dashboard:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[build-system]
+requires = ["uv_build>=0.8,<0.12"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+extend-exclude = ["scripts"]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

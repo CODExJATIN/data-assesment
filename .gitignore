@@ -1,0 +1,15 @@
+# raw IRS data – large, re-downloadable
+data/
+*.zip
+
+# generated outputs (regenerate with `uv run irs990-explore`)
+reports/
+
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# personal learning scripts, not part of the deliverable
+scripts/verify_lessons_1_2.py
