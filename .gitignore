@@ -13,3 +13,6 @@ __pycache__/
 
 # personal learning scripts, not part of the deliverable
 scripts/verify_lessons_1_2.py
+
+# Snowflake login, never commit
+.env

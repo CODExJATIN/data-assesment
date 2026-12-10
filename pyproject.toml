@@ -6,6 +6,8 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "lxml>=6.2.1",
+    "python-dotenv>=1.2.4",
+    "snowflake-connector-python[pandas]>=5.3.0",
     "streamlit>=1.68.0",
 ]
 
@@ -15,6 +17,8 @@ irs990-dashboard = "irs990.explore.dashboard:main"
 irs990-split = "irs990.parse.split:main"
 irs990-bench = "irs990.parse.bench:main"
 irs990-bench-dashboard = "irs990.parse.bench_dashboard:main"
+irs990-setup = "irs990.load.setup:main"
+irs990-load = "irs990.load.load:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6"]
