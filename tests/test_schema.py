@@ -5,7 +5,7 @@ from irs990.parse.mapping import DERIVED_FILING_COLUMNS, FILING_COLUMNS, PERSON_
 def test_filing_table_has_every_mapped_and_derived_column():
     names = [name for name, _ in TABLES["FILING"]["columns"]]
     assert names == [c.name for c in FILING_COLUMNS] + DERIVED_FILING_COLUMNS
-    assert len(names) == 305
+    assert len(names) == 306
 
 
 def test_list_columns_get_the_right_type():

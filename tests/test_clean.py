@@ -106,3 +106,36 @@ def test_placeholder_recipients():
     assert is_placeholder_recipient("MISC RECIPIENTS")
     assert is_placeholder_recipient("See attached statement A")
     assert not is_placeholder_recipient("DEADWOOD HISTORY INC")
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [("N/A", None), ("none", None), ("Not Applicable", None), ("0", None), (".", None), ("Rent", "Rent")],
+)
+def test_placeholder_text_becomes_null(raw, expected):
+    from irs990.parse.clean import blank_placeholder
+
+    assert blank_placeholder(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        ("WWW.NAWBO.ORG/", "nawbo.org"),
+        ("https://www.nawbo.org/philadelphia", "nawbo.org/philadelphia"),
+        ("520-370-2959", None),
+        ("HHFFOUNDATIONINC@GMAIL", None),
+        ("Roland Park Foundation.org", None),
+    ],
+)
+def test_website_is_normalized_for_matching(raw, expected):
+    from irs990.parse.clean import normalize_website
+
+    assert normalize_website(raw) == expected
+
+
+def test_city_is_upper_case_with_single_spaces():
+    from irs990.parse.clean import upper_text
+
+    assert upper_text("Fayetteville") == upper_text("FAYETTEVILLE") == "FAYETTEVILLE"
+    assert upper_text("san  diego ") == "SAN DIEGO"

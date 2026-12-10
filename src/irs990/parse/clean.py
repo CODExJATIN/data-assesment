@@ -6,7 +6,10 @@ from decimal import Decimal, InvalidOperation
 
 TRUE_VALUES = {"true", "1", "X"}
 FALSE_VALUES = {"false", "0"}
-PLACEHOLDER_WEBSITES = {"N/A", "NA", "NONE"}
+PLACEHOLDER_TEXT = {"N/A", "NA", "N A", "NONE", "NOT APPLICABLE", "NULL", "UNKNOWN", "0", ".", "-", "X"}
+PLACEHOLDER_WEBSITES = PLACEHOLDER_TEXT | {"WWW.", "SEE SCHEDULE O"}
+WEBSITE_PREFIX = re.compile(r"^(https?://)?(www\.)?", re.IGNORECASE)
+DOMAIN = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)+(/\S*)?")
 PLACEHOLDER_NAMES = {"NONE", "N/A", "NA"}
 BIGINT_MAX = 2**63 - 1
 
@@ -104,6 +107,21 @@ def to_website(raw: str) -> str | None:
 
 def to_text(raw: str) -> str:
     return raw
+
+
+def blank_placeholder(raw: str | None) -> str | None:
+    return None if raw is None or normalize_name(raw) in PLACEHOLDER_TEXT else raw
+
+
+def upper_text(raw: str | None) -> str | None:
+    return normalize_name(raw) or None if raw is not None else None
+
+
+def normalize_website(raw: str | None) -> str | None:
+    if raw is None:
+        return None
+    value = WEBSITE_PREFIX.sub("", raw.strip().lower()).rstrip("/")
+    return value if DOMAIN.fullmatch(value) else None
 
 
 def normalize_name(raw: str) -> str:

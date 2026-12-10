@@ -1,9 +1,10 @@
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 import pytest
 
 from irs990.parse.build import NotAReturn, build_rows
-from irs990.parse.readers import flatten_tree
+from irs990.parse.readers import flatten_tree, read_lxml
 from irs990.parse.record import Record
 
 
@@ -185,3 +186,34 @@ def test_file_without_a_return_type_is_rejected():
     record = Record(flatten_tree(ET.fromstring("<Something><Else>1</Else></Something>")))
     with pytest.raises(NotAReturn):
         build_rows(record, "1")
+
+
+def test_foreign_filer_keeps_city_street_and_country():
+    oid = "202600139349301050"
+    filing = build_rows(read_lxml(Path(f"data/{oid}_public.xml")), oid).filing
+    assert (filing["address_line1"], filing["city"], filing["province"]) == (
+        "PO BOX 67484",
+        "ATHENS",
+        "PALLINI",
+    )
+    assert (filing["state"], filing["country"], filing["foreign_postal_code"]) == (None, "GR", "15302")
+
+
+def test_us_filer_gets_country_us():
+    oid = "202503609349200600"
+    filing = build_rows(read_lxml(Path(f"data/{oid}_public.xml")), oid).filing
+    assert (filing["state"], filing["country"]) == ("PA", "US")
+    assert filing["website_normalized"] == "nawbo.org/philadelphia"
+
+
+def test_placeholder_website_is_null():
+    oid = "202503609349200200"
+    filing = build_rows(read_lxml(Path(f"data/{oid}_public.xml")), oid).filing
+    assert filing["website"] is None and filing["website_normalized"] is None
+
+
+def test_foreign_grant_recipient_province_is_not_a_state():
+    oid = "202600099349100050"
+    grant = build_rows(read_lxml(Path(f"data/{oid}_public.xml")), oid).grant[0]
+    assert (grant["recipient_city"], grant["recipient_province"]) == ("OGBA", "LAGOS")
+    assert (grant["recipient_state"], grant["recipient_country"]) == (None, "NI")

@@ -6,11 +6,14 @@ from irs990.parse import mapping as m
 from irs990.parse.clean import (
     CLEANERS,
     CleaningError,
+    blank_placeholder,
     is_placeholder_name,
     is_placeholder_recipient,
     match_name,
     normalize_name,
+    normalize_website,
     split_zip,
+    upper_text,
 )
 from irs990.parse.record import Record
 
@@ -61,6 +64,23 @@ PART_CHECKS = [
 ]
 
 
+FREE_TEXT = {
+    "filing": ["mission", "name_line2", "preparer_firm_name"],
+    "person": ["name", "title", "services"],
+    "grant": ["recipient_name", "purpose", "assistance_type", "non_cash_description", "valuation_method"],
+    "related_organization": ["name", "primary_activity"],
+    "line": ["description"],
+}
+
+
+def blank_placeholders(rows: Rows) -> None:
+    for table, items in rows.tables().items():
+        for row in items:
+            for column in FREE_TEXT[table]:
+                if column in row:
+                    row[column] = blank_placeholder(row[column])
+
+
 class NotAReturn(ValueError):
     pass
 
@@ -93,6 +113,7 @@ class Builder:
         rows.related_organization = self.related()
         rows.line = self.lines()
         rows.issues = self.issues
+        blank_placeholders(rows)
         return rows
 
     def filing(self, return_type: str) -> dict:
@@ -125,12 +146,8 @@ class Builder:
             for raw in record.all(f"{DATA}/{form}/AmendedReturnInd")
         )
 
-        zip_raw = record.get(f"{m.HEADER}/Filer/USAddress/ZIPCd")
-        if zip_raw is not None:
-            try:
-                row["zip5"], row["zip4"] = split_zip(zip_raw)
-            except CleaningError:
-                self.issues.append(Issue("value_not_converted", "filing", None, f"zip={zip_raw!r}"))
+        row.update(self.address(record, f"{m.HEADER}/Filer/", "filing"))
+        row["website_normalized"] = normalize_website(row["website"])
 
         flags = [
             label
@@ -280,14 +297,31 @@ class Builder:
             ),
         }
 
-    def address(self, item: Record, prefix: str) -> dict:
+    def address(self, item: Record, prefix: str, table: str, seq: int | None = None) -> dict:
         us, foreign = f"{prefix}USAddress", f"{prefix}ForeignAddress"
+        zip5 = zip4 = None
+        zip_raw = item.get(f"{us}/ZIPCd")
+        if zip_raw is not None:
+            try:
+                zip5, zip4 = split_zip(zip_raw)
+            except CleaningError:
+                self.issues.append(Issue("value_not_converted", table, seq, f"zip={zip_raw!r}"))
+        is_us = item.has(us)
         return {
-            "city": item.get(f"{us}/CityNm") or item.get(f"{foreign}/CityNm"),
-            "state": item.get(f"{us}/StateAbbreviationCd") or item.get(f"{foreign}/ProvinceOrStateNm"),
-            "zip": item.get(f"{us}/ZIPCd") or item.get(f"{foreign}/ForeignPostalCd"),
-            "country": "US" if item.has(us) else item.get(f"{foreign}/CountryCd"),
+            "address_line1": item.get(f"{us}/AddressLine1Txt") or item.get(f"{foreign}/AddressLine1Txt"),
+            "city": upper_text(blank_placeholder(item.get(f"{us}/CityNm") or item.get(f"{foreign}/CityNm"))),
+            "state": item.get(f"{us}/StateAbbreviationCd"),
+            "province": upper_text(item.get(f"{foreign}/ProvinceOrStateNm")),
+            "zip5": zip5,
+            "zip4": zip4,
+            "foreign_postal_code": item.get(f"{foreign}/ForeignPostalCd"),
+            "country": "US" if is_us else item.get(f"{foreign}/CountryCd"),
         }
+
+    def recipient_address(self, item: Record, prefix: str, seq: int) -> dict:
+        address = self.address(item, prefix, "grant", seq)
+        del address["address_line1"]
+        return {f"recipient_{k}": v for k, v in address.items()}
 
     def contractor(self, item: Record, seq: int) -> dict:
         name, institution = self.name_of(
@@ -298,7 +332,7 @@ class Builder:
             "is_institution": institution,
             "services": item.get("ServicesDesc"),
             "comp_from_org": self.value(item, "CompensationAmt", "amount", "comp_from_org", "person", seq),
-            **self.address(item, "ContractorAddress/"),
+            **self.address(item, "ContractorAddress/", "person", seq),
         }
 
     def other_contractor(self, item: Record, seq: int) -> dict:
@@ -308,7 +342,7 @@ class Builder:
             "is_institution": institution,
             "services": item.get("ServiceTypeTxt"),
             "comp_from_org": self.value(item, "CompensationAmt", "amount", "comp_from_org", "person", seq),
-            **self.address(item, ""),
+            **self.address(item, "", "person", seq),
         }
 
     def attach_schedule_j(self, people: list[dict]) -> None:
@@ -357,7 +391,6 @@ class Builder:
         grants: list[dict] = []
         for seq, item in enumerate(self.record.items(f"{DATA}/IRS990ScheduleI/RecipientTable"), start=1):
             name = item.get("RecipientBusinessName/BusinessNameLine1Txt")
-            address = self.address(item, "")
             grants.append(
                 self.grant_row(
                     "990_sched_i",
@@ -367,10 +400,7 @@ class Builder:
                         "recipient_ein": self.value(
                             item, "RecipientEIN", "ein", "recipient_ein", "grant", seq
                         ),
-                        "recipient_city": address["city"],
-                        "recipient_state": address["state"],
-                        "recipient_zip": address["zip"],
-                        "recipient_country": address["country"],
+                        **self.recipient_address(item, "", seq),
                         "recipient_irc_section_raw": item.get("IRCSectionDesc"),
                         "cash_amount": self.value(
                             item, "CashGrantAmt", "amount", "cash_amount", "grant", seq
@@ -411,17 +441,13 @@ class Builder:
         path = f"{DATA}/IRS990PF/SupplementaryInformationGrp/GrantOrContributionPdDurYrGrp"
         for seq, item in enumerate(self.record.items(path), start=1):
             name, _ = self.name_of(item, "RecipientBusinessName/BusinessNameLine1Txt", "RecipientPersonNm")
-            address = self.address(item, "Recipient")
             grants.append(
                 self.grant_row(
                     "990pf",
                     seq,
                     {
                         "recipient_name": name,
-                        "recipient_city": address["city"],
-                        "recipient_state": address["state"],
-                        "recipient_zip": address["zip"],
-                        "recipient_country": address["country"],
+                        **self.recipient_address(item, "Recipient", seq),
                         "recipient_irc_section_raw": item.get("RecipientFoundationStatusTxt")
                         or item.get("RecipientFoundationStatusCd"),
                         "cash_amount": self.value(item, "Amt", "amount", "cash_amount", "grant", seq),
