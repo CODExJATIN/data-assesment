@@ -147,7 +147,7 @@ class Builder:
         )
 
         row.update(self.address(record, f"{m.HEADER}/Filer/", "filing"))
-        row["website_normalized"] = normalize_website(row["website"])
+        row["website"] = normalize_website(row["website_raw"])
 
         flags = [
             label

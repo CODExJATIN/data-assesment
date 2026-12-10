@@ -203,13 +203,14 @@ def test_us_filer_gets_country_us():
     oid = "202503609349200600"
     filing = build_rows(read_lxml(Path(f"data/{oid}_public.xml")), oid).filing
     assert (filing["state"], filing["country"]) == ("PA", "US")
-    assert filing["website_normalized"] == "nawbo.org/philadelphia"
+    assert filing["website"] == "nawbo.org/philadelphia"
+    assert filing["website_raw"] == "www.nawbo.org/philadelphia"
 
 
-def test_placeholder_website_is_null():
+def test_placeholder_website_is_null_but_kept_raw():
     oid = "202503609349200200"
     filing = build_rows(read_lxml(Path(f"data/{oid}_public.xml")), oid).filing
-    assert filing["website"] is None and filing["website_normalized"] is None
+    assert filing["website"] is None and filing["website_raw"] == "www."
 
 
 def test_foreign_grant_recipient_province_is_not_a_state():

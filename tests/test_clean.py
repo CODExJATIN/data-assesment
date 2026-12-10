@@ -123,6 +123,8 @@ def test_placeholder_text_becomes_null(raw, expected):
     [
         ("WWW.NAWBO.ORG/", "nawbo.org"),
         ("https://www.nawbo.org/philadelphia", "nawbo.org/philadelphia"),
+        ("httpskingdomsoundethiopia.org", "kingdomsoundethiopia.org"),
+        ("httpswww.isablefoundation.org", "isablefoundation.org"),
         ("520-370-2959", None),
         ("HHFFOUNDATIONINC@GMAIL", None),
         ("Roland Park Foundation.org", None),

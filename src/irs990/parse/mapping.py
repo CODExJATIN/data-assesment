@@ -45,8 +45,8 @@ HEADER_COLUMNS = [
 
 FORM_COLUMNS = [
     Column(
-        "website",
-        "website",
+        "website_raw",
+        "text",
         {
             "990": "IRS990/WebsiteAddressTxt",
             "990EZ": "IRS990EZ/WebsiteAddressTxt",
@@ -474,7 +474,7 @@ DERIVED_FILING_COLUMNS = [
     "name_normalized",
     "zip5",
     "zip4",
-    "website_normalized",
+    "website",
     "accounting_method",
     "liabilities_derived",
 ]
