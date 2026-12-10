@@ -14,6 +14,7 @@ irs990-explore = "irs990.explore.cli:main"
 irs990-dashboard = "irs990.explore.dashboard:main"
 irs990-split = "irs990.parse.split:main"
 irs990-bench = "irs990.parse.bench:main"
+irs990-bench-dashboard = "irs990.parse.bench_dashboard:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6"]
