@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -41,11 +41,17 @@ def _parse_with(approach: str, path: Path) -> FileResult:
     return parse_file(path, READERS[approach])
 
 
-def parse_files(paths: list[Path], approach: str, workers: int | None = None) -> list[FileResult]:
+def iter_results(paths: list[Path], approach: str, workers: int | None = None) -> Iterator[FileResult]:
     if approach != "C":
         reader = READERS[approach]
-        return [parse_file(path, reader) for path in paths]
+        for path in paths:
+            yield parse_file(path, reader)
+        return
     workers = workers or os.cpu_count() or 1
-    chunk = max(1, len(paths) // (workers * 8))
+    chunk = max(1, min(64, len(paths) // (workers * 8)))
     with ProcessPoolExecutor(max_workers=workers) as pool:
-        return list(pool.map(_parse_with, ["C"] * len(paths), paths, chunksize=chunk))
+        yield from pool.map(_parse_with, ["C"] * len(paths), paths, chunksize=chunk, buffersize=workers * 2)
+
+
+def parse_files(paths: list[Path], approach: str, workers: int | None = None) -> list[FileResult]:
+    return list(iter_results(paths, approach, workers))
