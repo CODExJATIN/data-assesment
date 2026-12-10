@@ -13,6 +13,7 @@ VERSIONED = [
     "parse/run.py",
     "load/schema.py",
     "load/load.py",
+    "load/rules.py",
 ]
 
 

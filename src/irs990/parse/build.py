@@ -44,6 +44,23 @@ class Rows:
         }
 
 
+PART_CHECKS = [
+    (
+        "revenue_part_i_ne_part_viii",
+        "total_revenue",
+        "IRS990/TotalRevenueGrp/TotalRevenueColumnAmt",
+        "amount",
+    ),
+    (
+        "part_ix_total_ne_part_i_expenses",
+        "total_expenses",
+        "IRS990/TotalFunctionalExpensesGrp/TotalAmt",
+        "amount",
+    ),
+    ("board_count_part_i_ne_part_vi", "board_voting_members", "IRS990/VotingMembersGoverningBodyCnt", "int"),
+]
+
+
 class NotAReturn(ValueError):
     pass
 
@@ -148,7 +165,15 @@ class Builder:
                             f"net assets {row['net_assets_eoy']}",
                         )
                     )
+        if return_type == "990":
+            self.compare_parts(row)
         return row
+
+    def compare_parts(self, row: dict) -> None:
+        for rule, column, path, kind in PART_CHECKS:
+            other = self.clean(self.record.get(f"{DATA}/{path}"), kind, path, "filing")
+            if row[column] is not None and other is not None and row[column] != other:
+                self.issues.append(Issue(rule, "filing", None, f"{column} {row[column]:,}, {path} {other:,}"))
 
     def people(self) -> list[dict]:
         people: list[dict] = []

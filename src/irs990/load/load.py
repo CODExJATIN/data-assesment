@@ -6,7 +6,9 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
+from irs990.load.check import assert_unique, read_state
 from irs990.load.connect import Target, connect, load_env
+from irs990.load.rules import after_load_sql
 from irs990.load.schema import ANALYTICS_TABLES, LOGS, STAGING, TABLES, qualified
 from irs990.load.version import file_hash, parser_version, plan
 from irs990.parse.run import FileResult, iter_results
@@ -120,6 +122,7 @@ def swap_sql() -> list[str]:
         " WHERE t.BATCH_ID = s.BATCH_ID AND t.FILE_NAME = s.FILE_NAME",
         f"INSERT INTO {LOGS}.FILE_LOAD_LOG SELECT * FROM {STAGING}.FILE_LOAD_LOG",
         *batch_sql(),
+        *after_load_sql(),
         "COMMIT",
     ]
     return statements
@@ -202,6 +205,8 @@ def main(argv: list[str] | None = None) -> None:
         if not todo:
             run_sql(conn, ["BEGIN", *batch_sql(), "COMMIT"], params)
             print(f"nothing changed, no rows touched ({time.perf_counter() - started:.1f} s)")
+            assert_unique(read_state(conn))
+            print("check: every key is unique")
             return
         parsed = time.perf_counter()
         counts = ", ".join(f"{t.lower()} {len(batch.rows[t]):,}" for t in ANALYTICS_TABLES)
@@ -212,7 +217,9 @@ def main(argv: list[str] | None = None) -> None:
         staged = time.perf_counter()
         print(f"uploaded to {STAGING} in {staged - parsed:.1f} s")
         run_sql(conn, swap_sql(), params)
-    print(f"swapped into {', '.join(ANALYTICS_TABLES)} in {time.perf_counter() - staged:.1f} s")
+        print(f"swapped into {', '.join(ANALYTICS_TABLES)} in {time.perf_counter() - staged:.1f} s")
+        assert_unique(read_state(conn))
+        print("check: every key is unique")
 
 
 if __name__ == "__main__":

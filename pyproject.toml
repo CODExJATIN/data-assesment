@@ -19,6 +19,7 @@ irs990-bench = "irs990.parse.bench:main"
 irs990-bench-dashboard = "irs990.parse.bench_dashboard:main"
 irs990-setup = "irs990.load.setup:main"
 irs990-load = "irs990.load.load:main"
+irs990-check = "irs990.load.check:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6"]
