@@ -18,7 +18,7 @@ One row per tax return (one XML file), holding everything that appears once on a
   - **Money:** revenue, expenses, assets, liabilities, net assets, plus last year's figures for comparison
   - **How it's run:** board size, independent members, policies (conflict of interest, whistleblower), audited or not
   - **What it does:** yes/no answers such as runs a school or hospital, lobbies, works abroad, gives grants
-  - **Spending by type:** the 31 standard expense lines (travel, office, insurance…), each split into program, management and fundraising
+  - **Spending by type:** the 30 standard expense lines (travel, office, insurance…), each split into program, management and fundraising
   - **Extras:** endowment balances, 990-T business tax totals, the list of attached schedules, a data quality flag
 - **Example:** CARING PEOPLE ALLIANCE, Philadelphia: revenue 345,754,952, expenses 344,952,950, 307 employees, 12 independent board members, audited.
 - **Questions it answers:** average revenue by state; how many charities have a whistleblower policy; which organizations grew more than 10% this year.
@@ -28,8 +28,8 @@ One row per tax return (one XML file), holding everything that appears once on a
 
 One row per person or firm a return names as a leader or pays as a contractor.
 
-- **Key:** (`object_id`, `source`, `seq`). `source` is the list the row came from: `990_part_vii`, `990ez`, `990pf`, `contractor` or `sched_j`.
-- **Rows:** about 108,000
+- **Key:** (`object_id`, `source`, `seq`). `source` is the list the row came from: `990_part_vii`, `990ez`, `990pf`, `990ez_highest_paid`, `990pf_highest_paid`, `contractor`, `990ez_contractor`, `990pf_contractor` or `sched_j`.
+- **Rows:** about 108,200
 - **Columns:**
   - **Who they are:** name, title, hours per week, role flags (officer, director, key employee, highest paid, former)
   - **Pay:** from the organization, from related organizations, other pay
@@ -41,10 +41,10 @@ One row per person or firm a return names as a leader or pays as a contractor.
 
 ### 3. `grant`: money given away
 
-One row per grant an organization paid to another organization or a person, from Schedule I on the 990 and the grants list on the 990-PF.
+One row per grant an organization paid to another organization or a person, from Schedule I on the 990 and the grants list on the 990-PF. Grants to individuals on Schedule I are reported as totals by type of help (e.g. scholarships), so those rows hold a type and a recipient count instead of a name.
 
 - **Key:** (`object_id`, `source`, `seq`)
-- **Rows:** 19,447
+- **Rows:** 20,882
 - **Columns:** recipient name, EIN and address, cash and non-cash amounts, purpose, and a flag for vague recipients such as "MISC RECIPIENTS"
 - **Example:** ADAMS MUSEUM & HOUSE INC (`202533609349300703`) gave DEADWOOD HISTORY INC 208,000 for operations.
 - **Questions it answers:** who gives the most; who receives the most; how much money flows into each state.
@@ -83,7 +83,7 @@ One row per itemized line that varies from return to return.
 |---|---|---|
 | `load_batch` | one monthly IRS batch | `batch_id` |
 | `file_load_log` | one file in a batch, loaded or quarantined | (`batch_id`, `file_name`) |
-| `data_quality_issue` | one problem found in a loaded filing (38 this batch) | (`object_id`, `rule`, `table_name`, `row_seq`) |
+| `data_quality_issue` | one problem found in a loaded filing (53 this batch) | (`object_id`, `rule`, `table_name`, `row_seq`) |
 
 ## How the tables fit together
 
