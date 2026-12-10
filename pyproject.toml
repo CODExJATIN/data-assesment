@@ -5,12 +5,14 @@ description = "Explore, parse and load IRS Form 990 e-file XML returns"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "lxml>=6.2.1",
     "streamlit>=1.68.0",
 ]
 
 [project.scripts]
 irs990-explore = "irs990.explore.cli:main"
 irs990-dashboard = "irs990.explore.dashboard:main"
+irs990-split = "irs990.parse.split:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6"]
