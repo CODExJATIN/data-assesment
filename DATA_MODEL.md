@@ -12,7 +12,7 @@ One row per tax return (one XML file), holding everything that appears once on a
 
 - **Key:** `object_id`
 - **Rows:** 12,245
-- **Columns:** about 290, in these groups:
+- **Columns:** 305, in these groups:
   - **Who filed:** EIN, name, address, website, as written on that year's return
   - **Which return:** form type (990, 990-EZ, 990-PF, 990-T), tax year, period, whether it's amended, and whether it's the latest version (`is_current`)
   - **Money:** revenue, expenses, assets, liabilities, net assets, plus last year's figures for comparison
