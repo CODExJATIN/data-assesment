@@ -70,7 +70,9 @@ ElementTree on every core in the same way as C.
 
 On all files A12 took 5.67 s and C 5.68 s, against 20.26 s for A, with identical rows. Both
 libraries parse in C (expat and libxml2), so the library makes almost no difference; the cores
-do. Full results, method and limits:
+do. So ElementTree is enough when you only need to walk the tree, with nothing to install; lxml
+is worth it when you need full XPath, XSD validation, XSLT or recovery from broken files. Full
+results, method and limits:
 [experiments/elementtree_parallel.md](experiments/elementtree_parallel.md).
 
 ## Part 3: load, clean, query

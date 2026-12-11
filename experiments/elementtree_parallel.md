@@ -45,6 +45,13 @@ To find out, we added **A12**: ElementTree, run on 12 cores in the same way as C
 
 The recommendation to run in parallel stands. The choice of lxml over ElementTree is not what made C fast: ElementTree in parallel would do the same job at the same speed, without the extra dependency.
 
+## When to use which
+
+Both libraries do the actual parsing in C, so on well-formed XML their speed is about the same, and running on more cores matters far more than the library.
+
+- **ElementTree:** when you only need to walk the tree and want no extra dependency, since it comes with Python. That is all this parser does.
+- **lxml:** when you need more than parsing: full XPath (ElementTree supports only a small part of it), validation against an XSD schema such as the IRS's own, XSLT, or recovering data from broken files (`recover=True`; ElementTree stops at the first error).
+
 ## Limits
 
 - **Heat:** on all files, the first runs of A12 and C (4.06 s and 4.42 s) were faster than the later ones (about 5.7 s). The laptop slowed down as it warmed up during the longer run. Both approaches were affected the same way, and the medians use the slower, steadier runs.
