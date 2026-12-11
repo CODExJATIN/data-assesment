@@ -12,6 +12,8 @@ It has three parts:
 3. **Load, clean, query:** load into Snowflake, clean the data, make reruns safe, answer real
    questions with SQL.
 
+<img src="design/architecture.svg" alt="The whole pipeline: the XML batch, Part 1 explore, Part 2 choose a parser, Part 3 load in five steps into Snowflake, and analysts querying it" width="100%">
+
 ## The data is not in this repo
 
 The XML files are too large to commit (about 380 MB). Download the zip from the link in the
