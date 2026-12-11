@@ -11,14 +11,16 @@ import subprocess
 import sys
 import threading
 import time
+from dataclasses import fields
 from pathlib import Path
 
+from irs990.parse.build import Rows
 from irs990.parse.run import iter_results
 
 APPROACHES = ("A", "B", "C")
 ROUND_2_ORDERS = (("A", "B", "C"), ("B", "C", "A"), ("C", "A", "B"))
 CLOCK_TICKS = os.sysconf("SC_CLK_TCK")
-TABLES = ("filing", "person", "grant", "related_organization", "line")
+TABLES = tuple(f.name for f in fields(Rows) if f.name != "issues")
 
 
 def rss_kb(pid: int) -> int:

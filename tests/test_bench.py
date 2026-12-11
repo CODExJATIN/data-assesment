@@ -30,3 +30,10 @@ def test_different_rows_between_runs_are_reported():
 def test_every_approach_takes_each_position_once_in_round_2():
     for position in range(3):
         assert sorted(order[position] for order in ROUND_2_ORDERS) == ["A", "B", "C"]
+
+
+def test_the_checksum_covers_every_table_the_parser_makes():
+    from irs990.parse.bench import TABLES
+    from irs990.parse.build import Rows
+
+    assert set(TABLES) == set(Rows(filing={}).tables())
