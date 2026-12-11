@@ -51,6 +51,13 @@ uv run irs990-bench-dashboard
 ```
 Shows `reports/benchmark.json` as a web page: times, files per second, CPU, memory and the checksums that prove all three give the same data.
 
+### Experiment: ElementTree on every core
+
+```bash
+uv run python experiments/elementtree_parallel.py --all
+```
+Runs A, A12 (ElementTree on every core) and C on all files, 3 rotated runs each, and checks the rows are identical. Without `--all` it uses round 1's group A. Results in `experiments/elementtree_parallel.md`.
+
 ## Part 3: load, check, query
 
 ```bash

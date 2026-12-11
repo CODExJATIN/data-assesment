@@ -1,81 +1,121 @@
-# IRS Form 990 XML - data exploration
+# IRS Form 990 XML: explore, parse, load
 
-This project looks at one batch of IRS Form 990 e-file returns (XML files) and works out what is
-in them: which forms are there, how the files are structured, and how clean the values are.
-This is only the exploration part. Parsing and loading into tables comes later.
+This project takes one monthly batch of IRS Form 990 e-file returns (12,245 XML files, batch
+2026_TEOS_XML_01A) and turns it into clean tables in Snowflake that analysts can query. It is
+built so the next monthly batch can be loaded the same way.
+
+It has three parts:
+
+1. **Explore:** what is in the files, how they are structured, how clean the values are, and the
+   data model that follows from it.
+2. **Parse:** three ways to parse the XML, measured against each other, and the one to use.
+3. **Load, clean, query:** load into Snowflake, clean the data, make reruns safe, answer real
+   questions with SQL.
 
 ## The data is not in this repo
 
-The XML files are not committed because they are too large. The batch I used
-(2026_TEOS_XML_01A) is 12,245 files and about 380 MB. To run the code, put the XML files in a
-folder called data/ at the project root. data/ is in .gitignore.
+The XML files are too large to commit (about 380 MB). Put them in a folder called `data/` at the
+project root; `data/` is in `.gitignore`. Everything the commands write goes to `reports/`, which
+is not committed either and can be made again at any time.
 
-## How it works
+## Setup
 
-The code reads every XML file once. While reading a file it hands it to three collectors, and each
-one notes down different things. When all files are done, the collectors' results are turned into
-a report.
-
-    data/*.xml -> xml_reader -> scan -> inventory, census, quality -> report -> findings.md
-                                                                             -> summary.json -> dashboard
-
-So the steps are:
-
-1. xml_reader opens each file. If a file is broken it records the error and moves on, so one bad
-   file does not stop the run.
-2. scan loops over all files and passes each one to the collectors.
-3. The three collectors (inventory, census, quality) each keep their own counts.
-4. report takes those counts and builds the findings.
-5. cli writes findings.md, summary.json and the CSV files into reports/.
-6. dashboard shows the same report in Streamlit.
-
-## What each file does
-
-All the code is in src/irs990/. Tests are in tests/.
-
-- xml_reader.py: opens one XML file. If the file is broken, it notes the error instead of crashing.
-
-- explore/scan.py: goes through all the XML files one by one and hands each file to the collectors.
-
-- explore/inventory.py: makes one row per file with EIN, name, state, form type, tax year, tax
-  period, amended or not, attached schedules, file size and any errors. Saves inventory.csv.
-
-- explore/census.py: lists every tag path seen in any file and counts how many files have it. This
-  tells us which fields are common and which are rare. Saves path_census.csv and
-  path_by_type_version.csv.
-
-- explore/quality.py: checks if the values look right and add up, for example assets - liabilities
-  = net assets, date formats, zip codes and missing schedules.
-
-- explore/report.py: takes what the three collectors found and builds the report.
-
-- explore/cli.py: the irs990-explore command. Runs everything above and saves findings.md,
-  summary.json and the CSV files in reports/.
-
-- explore/dashboard.py: the irs990-dashboard command. Shows the findings as a web page
-  (Streamlit). It only reads reports/, not the XML files.
-
-- tests/test_explore.py: tests for all the code, using a few small sample XML files in
-  tests/fixtures/.
-
-## Running it
-
-Install dependencies (needs uv):
+Needs [uv](https://docs.astral.sh/uv/).
 
     uv sync
 
-Run the exploration (takes around 15 seconds for the full batch):
+Part 3 also needs a Snowflake account: copy `.env.example` to `.env`, fill it in, and point it at
+your private key. `.env` is never committed.
+
+## Part 1: explore
 
     uv run irs990-explore --data data --out reports --batch 2026_TEOS_XML_01A
-
-This creates reports/ with findings.md, summary.json, inventory.csv, path_census.csv and
-path_by_type_version.csv. reports/ is not committed either, it can be made again any time.
-
-Look at the results in the browser (http://localhost:8501):
-
     uv run irs990-dashboard
 
-Run the tests and the linter:
+Reads every file once and writes the findings (`reports/findings.md`, `summary.json`, a file
+inventory and a census of every tag path). The dashboard shows them as a web page.
+
+- [notes.md](notes.md): notes from going through the batch
+- [DATA_MODEL.md](DATA_MODEL.md): the tables, their keys and how they join
+- [design/](design/): the data model drawing and the benchmark drawings
+
+## Part 2: parse
+
+    uv run irs990-split
+    uv run irs990-bench
+    uv run irs990-bench-dashboard
+
+Three approaches, each producing exactly the same rows:
+
+- **A:** ElementTree (built into Python), one core
+- **B:** lxml, one core
+- **C:** lxml on every core, one process per core
+
+`irs990-split` deals the files into three groups with the same mix of forms and sizes.
+`irs990-bench` runs round 1 (each approach on its own group) and round 2 (all three on all files,
+in rotated order, 3 runs each), and checksums every table to prove the output is identical. The
+dashboard shows the times, files per second, CPU, memory and checksums.
+
+C is the one used for loading. A file that cannot be parsed is set aside with its error and the
+run goes on.
+
+### Experiment: is it the library or the cores?
+
+C changed two things at once: the library and the number of cores. To separate them,
+[experiments/elementtree_parallel.py](experiments/elementtree_parallel.py) adds **A12**,
+ElementTree on every core in the same way as C.
+
+    uv run python experiments/elementtree_parallel.py          # round 1's group A, 4,082 files
+    uv run python experiments/elementtree_parallel.py --all    # all 12,245 files
+
+On all files A12 took 5.67 s and C 5.68 s, against 20.26 s for A, with identical rows. Both
+libraries parse in C (expat and libxml2), so the library makes almost no difference; the cores
+do. Full results, method and limits:
+[experiments/elementtree_parallel.md](experiments/elementtree_parallel.md).
+
+## Part 3: load, clean, query
+
+    uv run irs990-setup
+    uv run irs990-load --batch-id 2026_TEOS_XML_01A
+    uv run irs990-check
+
+- `irs990-setup` creates the database, schemas and tables (safe to rerun; `--print` only shows the SQL).
+- `irs990-load` parses with approach C, uploads to `STAGING`, and swaps the rows into `ANALYTICS`
+  in one transaction, together with the quality rules. If anything fails, nothing is committed.
+- `irs990-check` prints rows, distinct keys and a checksum for every table.
+
+**Reruns are safe.** Each file's SHA-256 and the parser version are logged, so an unchanged file
+is skipped. A changed file's rows are deleted and inserted again, never added twice. `--force`
+reloads everything; `irs990-check --save` before and `--compare` after shows the tables are
+identical.
+
+- [CLEANING.md](CLEANING.md): what "clean" means here, the 9 quality rules, `is_current`
+- [LEFTOUT.md](LEFTOUT.md): what is not turned into columns, and where it is kept
+- [DEMO.md](DEMO.md): every command in order, and queries to run in the Snowflake UI
+
+## Code
+
+All code is in `src/irs990/`:
+
+- `xml_reader.py`: opens one file and records the error instead of crashing
+- `explore/`: Part 1, the scan, the three collectors (inventory, census, quality), the report and dashboard
+- `parse/`: Part 2
+  - `readers.py`, `record.py`: read a file with ElementTree or lxml into one flat record
+  - `mapping.py`, `clean.py`, `build.py`: map the record to table rows and clean the values
+  - `run.py`: approaches A, B and C
+  - `split.py`, `bench.py`, `bench_dashboard.py`: the groups, the benchmark and its dashboard
+- `load/`: Part 3
+  - `connect.py`, `setup.py`, `schema.py`: the Snowflake connection and tables
+  - `version.py`: file hashes and the parser version, for skipping unchanged files
+  - `load.py`, `rules.py`: the load, the swap and the SQL quality rules
+  - `check.py`: keys and checksums
+
+`experiments/` at the project root holds one-off measurements that are not part of the pipeline.
+
+## Tests
 
     uv run pytest
     uv run ruff check
+
+Most tests use the small sample files in `tests/fixtures/`. 11 tests read real filings and need
+`data/`; without it they fail.
