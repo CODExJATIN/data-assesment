@@ -14,18 +14,56 @@ It has three parts:
 
 ## The data is not in this repo
 
-The XML files are too large to commit (about 380 MB). Put them in a folder called `data/` at the
-project root; `data/` is in `.gitignore`. Everything the commands write goes to `reports/`, which
+The XML files are too large to commit (about 380 MB). Download the zip from the link in the
+assignment and unzip it so the 12,245 `*_public.xml` files sit directly in a folder called `data/`
+at the project root; `data/` is in `.gitignore`. Everything the commands write goes to `reports/`, which
 is not committed either and can be made again at any time.
 
 ## Setup
 
-Needs [uv](https://docs.astral.sh/uv/).
+Needs [uv](https://docs.astral.sh/uv/). It installs Python 3.12 or newer and every dependency:
 
     uv sync
 
-Part 3 also needs a Snowflake account: copy `.env.example` to `.env`, fill it in, and point it at
-your private key. `.env` is never committed.
+Run every command from the project root. The parts build on each other: Part 2 needs the file
+inventory that Part 1 writes, so run them in order (Part 3 only needs `data/` and Snowflake).
+
+### Snowflake, once (Part 3 only)
+
+Part 3 loads into Snowflake. It logs in as a service user with a key pair, so no password is
+stored anywhere.
+
+1. Make a key pair:
+
+       openssl genrsa 2048 | openssl pkcs8 -topk8 -inform PEM -nocrypt -out ~/.ssh/snowflake_irs990.p8
+       chmod 600 ~/.ssh/snowflake_irs990.p8
+       openssl rsa -in ~/.ssh/snowflake_irs990.p8 -pubout -out ~/.ssh/snowflake_irs990.pub
+
+2. In a Snowflake worksheet, as `ACCOUNTADMIN`, create the role, the database it owns and the
+   user. Paste the public key without its `-----BEGIN/END PUBLIC KEY-----` lines:
+
+   ```sql
+   USE ROLE ACCOUNTADMIN;
+   CREATE ROLE IF NOT EXISTS IRS990_ROLE;
+   GRANT ROLE IRS990_ROLE TO ROLE SYSADMIN;
+   GRANT USAGE ON WAREHOUSE COMPUTE_WH TO ROLE IRS990_ROLE;
+   CREATE DATABASE IF NOT EXISTS IRS990;
+   GRANT OWNERSHIP ON DATABASE IRS990 TO ROLE IRS990_ROLE;
+   CREATE USER IF NOT EXISTS IRS990_SVC
+     TYPE = SERVICE
+     DEFAULT_ROLE = IRS990_ROLE
+     DEFAULT_WAREHOUSE = COMPUTE_WH
+     RSA_PUBLIC_KEY = '<public key>';
+   GRANT ROLE IRS990_ROLE TO USER IRS990_SVC;
+   ```
+
+3. Copy `.env.example` to `.env` and fill in `SNOWFLAKE_ACCOUNT` (your account identifier, as in the
+   example there), `SNOWFLAKE_USER=IRS990_SVC` and
+   `SNOWFLAKE_PRIVATE_KEY_FILE=~/.ssh/snowflake_irs990.p8`. The role, warehouse and database
+   default to the names above. `.env` is never committed.
+
+After `uv run irs990-setup` (below), `uv run irs990-check` is a quick test of the login: it
+prints every table with its row count, all 0 before the first load.
 
 ## Part 1: explore
 
@@ -47,7 +85,7 @@ the documents not turned into columns, is not in the drawing (see [LEFTOUT.md](L
 
 ## Part 2: parse
 
-    uv run irs990-split
+    uv run irs990-split        # needs reports/inventory.csv from Part 1
     uv run irs990-bench
     uv run irs990-bench-dashboard
 
