@@ -35,6 +35,12 @@ your private key. `.env` is never committed.
 Reads every file once and writes the findings (`reports/findings.md`, `summary.json`, a file
 inventory and a census of every tag path). The dashboard shows them as a web page.
 
+The data model that came out of it: one `filing` row per return, four tables of repeated items
+joined to it on `object_id`, and three pipeline tables. `leftout_document`, added in Part 3 for
+the documents not turned into columns, is not in the drawing (see [LEFTOUT.md](LEFTOUT.md)).
+
+![Data model: filing joined to person, grant, related_organization and line, plus the pipeline tables](design/data_model.png)
+
 - [notes.md](notes.md): notes from going through the batch
 - [DATA_MODEL.md](DATA_MODEL.md): the tables, their keys and how they join
 - [design/](design/): the data model drawing and the benchmark drawings
@@ -51,10 +57,19 @@ Three approaches, each producing exactly the same rows:
 - **B:** lxml, one core
 - **C:** lxml on every core, one process per core
 
+![The benchmark in five steps: split into fair groups, three ways to read, shared mapping, check, the race](design/benchmark_story.png)
+
 `irs990-split` deals the files into three groups with the same mix of forms and sizes.
 `irs990-bench` runs round 1 (each approach on its own group) and round 2 (all three on all files,
 in rotated order, 3 runs each), and checksums every table to prove the output is identical. The
 dashboard shows the times, files per second, CPU, memory and checksums.
+
+<details>
+<summary>How the benchmark is run, step by step</summary>
+
+<img src="design/benchmark_flow.png" alt="Benchmark flow: split, read three ways, same record, check A = B = C, warm up, 3 runs, rotated order, round 1 and round 2, use C" width="435">
+
+</details>
 
 C is the one used for loading. A file that cannot be parsed is set aside with its error and the
 run goes on.
