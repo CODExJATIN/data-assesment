@@ -86,9 +86,9 @@ def test_frame_keeps_decimal_hours():
 def test_swap_replaces_each_files_rows_in_one_transaction():
     statements = swap_sql()
     assert statements[0] == "BEGIN" and statements[-1] == "COMMIT"
-    for table in ("FILING", "PERSON", "GRANTS", "RELATED_ORGANIZATION", "LINE"):
+    for table in ("FILING", "PERSON", "GRANTS", "RELATED_ORGANIZATION", "LINE", "LEFTOUT_DOCUMENT"):
         delete = next(s for s in statements if s.startswith(f"DELETE FROM ANALYTICS.{table} "))
-        insert = f"INSERT INTO ANALYTICS.{table} SELECT * FROM STAGING.{table}"
+        insert = next(s for s in statements if s.startswith(f"INSERT INTO ANALYTICS.{table} SELECT"))
         assert "WHERE OBJECT_ID IN" in delete
         assert statements.index(delete) < statements.index(insert)
 

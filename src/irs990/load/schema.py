@@ -113,6 +113,12 @@ TABLES: dict[str, dict] = {
         "columns": [(c, list_type(c)) for c in LINE_COLUMNS],
         "key": ["object_id", "kind", "seq"],
     },
+    "LEFTOUT_DOCUMENT": {
+        "schema": ANALYTICS,
+        "source": "leftout_document",
+        "columns": [("object_id", TEXT), ("document_name", TEXT), ("seq", INT), ("content", "VARIANT")],
+        "key": ["object_id", "document_name", "seq"],
+    },
     "LOAD_BATCH": {
         "schema": LOGS,
         "columns": [

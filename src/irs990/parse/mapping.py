@@ -7,6 +7,16 @@ DATA = "ReturnData"
 
 MAIN_FORM = {"990": "IRS990", "990EZ": "IRS990EZ", "990PF": "IRS990PF", "990T": "IRS990T"}
 
+EXTRACTED_DOCUMENTS = {
+    *MAIN_FORM.values(),
+    "IRS990ScheduleA",
+    "IRS990ScheduleD",
+    "IRS990ScheduleI",
+    "IRS990ScheduleJ",
+    "IRS990ScheduleR",
+    "IRS990TScheduleA",
+}
+
 
 @dataclass(frozen=True)
 class Column:
@@ -614,3 +624,5 @@ RELATED_GROUPS = [
     ("corp_trust", "IdRelatedOrgTxblCorpTrGrp", "RelatedOrganizationName/BusinessNameLine1Txt"),
     ("disregarded", "IdDisregardedEntitiesGrp", "DisregardedEntityName/BusinessNameLine1Txt"),
 ]
+
+LEFTOUT_COLUMNS = ["object_id", "document_name", "seq", "content"]

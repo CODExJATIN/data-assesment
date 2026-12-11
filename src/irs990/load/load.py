@@ -96,6 +96,7 @@ def arrow_type(sql_type: str):
         "DATE": pa.date32(),
         "TIMESTAMP_TZ": pa.timestamp("us", tz="UTC"),
         "ARRAY": pa.list_(pa.string()),
+        "VARIANT": pa.string(),
     }[sql_type]
 
 
@@ -109,12 +110,28 @@ def to_frame(table: str, rows: list[dict]):
     return pa.table(data, schema=schema).to_pandas(types_mapper=pd.ArrowDtype)
 
 
+def staging_sql(table: str) -> str:
+    columns = ", ".join(
+        f"{name.upper()} {'VARCHAR' if sql_type == 'VARIANT' else sql_type}"
+        for name, sql_type in TABLES[table]["columns"]
+    )
+    return f"CREATE OR REPLACE TRANSIENT TABLE {STAGING}.{table} ({columns})"
+
+
+def staged_select(table: str) -> str:
+    columns = ", ".join(
+        f"PARSE_JSON({name.upper()})" if sql_type == "VARIANT" else name.upper()
+        for name, sql_type in TABLES[table]["columns"]
+    )
+    return f"SELECT {columns} FROM {STAGING}.{table}"
+
+
 def swap_sql() -> list[str]:
     run_ids = f"SELECT OBJECT_ID FROM {STAGING}.FILE_LOAD_LOG WHERE OBJECT_ID IS NOT NULL"
     statements = ["BEGIN"]
     for table in ANALYTICS_TABLES:
         statements.append(f"DELETE FROM {qualified(table)} WHERE OBJECT_ID IN ({run_ids})")
-        statements.append(f"INSERT INTO {qualified(table)} SELECT * FROM {STAGING}.{table}")
+        statements.append(f"INSERT INTO {qualified(table)} {staged_select(table)}")
     statements += [
         f"DELETE FROM {LOGS}.DATA_QUALITY_ISSUE WHERE OBJECT_ID IN ({run_ids})",
         f"INSERT INTO {LOGS}.DATA_QUALITY_ISSUE SELECT * FROM {STAGING}.DATA_QUALITY_ISSUE",
@@ -154,7 +171,7 @@ def stage(conn, batch: Batch) -> None:
 
     cursor = conn.cursor()
     for table in STAGED:
-        cursor.execute(f"CREATE OR REPLACE TRANSIENT TABLE {STAGING}.{table} LIKE {qualified(table)}")
+        cursor.execute(staging_sql(table))
         frame = to_frame(table, batch.rows[table])
         if len(frame):
             write_pandas(

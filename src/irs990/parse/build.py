@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 
 from irs990.parse import mapping as m
@@ -35,6 +36,7 @@ class Rows:
     grant: list[dict] = field(default_factory=list)
     related_organization: list[dict] = field(default_factory=list)
     line: list[dict] = field(default_factory=list)
+    leftout_document: list[dict] = field(default_factory=list)
     issues: list[Issue] = field(default_factory=list)
 
     def tables(self) -> dict[str, list[dict]]:
@@ -44,6 +46,7 @@ class Rows:
             "grant": self.grant,
             "related_organization": self.related_organization,
             "line": self.line,
+            "leftout_document": self.leftout_document,
         }
 
 
@@ -76,9 +79,45 @@ FREE_TEXT = {
 def blank_placeholders(rows: Rows) -> None:
     for table, items in rows.tables().items():
         for row in items:
-            for column in FREE_TEXT[table]:
+            for column in FREE_TEXT.get(table, []):
                 if column in row:
                     row[column] = blank_placeholder(row[column])
+
+
+class Node:
+    def __init__(self) -> None:
+        self.attributes: dict[str, str] = {}
+        self.children: dict[str, dict[int, Node]] = {}
+        self.text: str | None = None
+
+    def child(self, step: str) -> Node:
+        tag, _, index = step.rstrip("]").partition("[")
+        return self.children.setdefault(tag, {}).setdefault(int(index or 0), Node())
+
+    def to_json(self):
+        if not self.attributes and not self.children:
+            return self.text
+        out: dict = {f"@{k}": v for k, v in self.attributes.items()}
+        if self.text is not None:
+            out["#text"] = self.text
+        for tag, items in self.children.items():
+            values = [items[i].to_json() for i in sorted(items)]
+            out[tag] = values if len(values) > 1 else values[0]
+        return out
+
+
+def to_json(values: dict[str, str]):
+    root = Node()
+    for key, value in values.items():
+        node = root
+        steps = key.split("/")
+        for step in steps[:-1]:
+            node = node.child(step)
+        if steps[-1].startswith("@"):
+            node.attributes[steps[-1][1:]] = value
+        else:
+            node.child(steps[-1]).text = value
+    return root.to_json()
 
 
 class NotAReturn(ValueError):
@@ -112,8 +151,25 @@ class Builder:
         rows.grant = self.grants()
         rows.related_organization = self.related()
         rows.line = self.lines()
+        rows.leftout_document = self.leftout_documents()
         rows.issues = self.issues
         blank_placeholders(rows)
+        return rows
+
+    def leftout_documents(self) -> list[dict]:
+        rows = []
+        for name in self.record.children(DATA):
+            if name in m.EXTRACTED_DOCUMENTS:
+                continue
+            for seq, item in enumerate(self.record.items(f"{DATA}/{name}"), start=1):
+                rows.append(
+                    {
+                        "object_id": self.object_id,
+                        "document_name": name,
+                        "seq": seq,
+                        "content": json.dumps(to_json(item.values), separators=(",", ":")),
+                    }
+                )
         return rows
 
     def filing(self, return_type: str) -> dict:
