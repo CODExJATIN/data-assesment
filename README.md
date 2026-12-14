@@ -146,6 +146,11 @@ is skipped. A changed file's rows are deleted and inserted again, never added tw
 reloads everything; `irs990-check --save` before and `--compare` after shows the tables are
 identical.
 
+**Every run is kept.** The two log tables are append-only: each run adds one row to
+`LOGS.LOAD_BATCH` and one row per parsed file to `LOGS.FILE_LOAD_LOG`, under a `run_id` (the start
+time in UTC). Only the analytics tables are replaced, so they always hold the current data while
+the logs keep the history.
+
 - [CLEANING.md](CLEANING.md): what "clean" means here, the 9 quality rules, `is_current`
 - [LEFTOUT.md](LEFTOUT.md): what is not turned into columns, and where it is kept
 - [DEMO.md](DEMO.md): every command in order, and queries to run in the Snowflake UI

@@ -134,11 +134,20 @@ GROUP BY i.RULE
 ORDER BY issues DESC;
 ```
 
-What the last loads did:
+Every load run, newest first (the logs are append-only, so every run is kept):
 
 ```sql
-SELECT * FROM LOGS.LOAD_BATCH;
-SELECT STATUS, COUNT(*) FROM LOGS.FILE_LOAD_LOG GROUP BY STATUS;
+SELECT * FROM LOGS.LOAD_BATCH ORDER BY RUN_ID DESC;
+SELECT RUN_ID, STATUS, COUNT(*) FROM LOGS.FILE_LOAD_LOG GROUP BY RUN_ID, STATUS ORDER BY RUN_ID DESC;
+```
+
+Every attempt at one file:
+
+```sql
+SELECT RUN_ID, STATUS, PARSER_VERSION, FILE_HASH
+FROM LOGS.FILE_LOAD_LOG
+WHERE FILE_NAME = '202600139349302340_public.xml'
+ORDER BY RUN_ID;
 ```
 
 What "clean" means and how each rule works: [CLEANING.md](CLEANING.md).

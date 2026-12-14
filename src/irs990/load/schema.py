@@ -129,8 +129,9 @@ TABLES: dict[str, dict] = {
             ("loaded_count", INT),
             ("quarantined_count", INT),
             ("skipped_count", INT),
+            ("run_id", TEXT),
         ],
-        "key": ["batch_id"],
+        "key": ["run_id"],
     },
     "FILE_LOAD_LOG": {
         "schema": LOGS,
@@ -143,8 +144,9 @@ TABLES: dict[str, dict] = {
             ("loaded_at", "TIMESTAMP_TZ"),
             ("file_hash", TEXT),
             ("parser_version", TEXT),
+            ("run_id", TEXT),
         ],
-        "key": ["batch_id", "file_name"],
+        "key": ["run_id", "file_name"],
     },
     "DATA_QUALITY_ISSUE": {
         "schema": LOGS,
@@ -164,7 +166,12 @@ ADDED_COLUMNS = [
     ("LOAD_BATCH", "skipped_count"),
     ("FILE_LOAD_LOG", "file_hash"),
     ("FILE_LOAD_LOG", "parser_version"),
+    ("LOAD_BATCH", "run_id"),
+    ("FILE_LOAD_LOG", "run_id"),
 ]
+
+RUN_ID_FORMAT = "%Y%m%dT%H%M%SZ"
+RUN_ID_FROM = {"LOAD_BATCH": "STARTED_AT", "FILE_LOAD_LOG": "LOADED_AT"}
 
 ANALYTICS_TABLES = [name for name, t in TABLES.items() if t["schema"] == ANALYTICS]
 
@@ -191,5 +198,10 @@ def setup_sql(database: str, create_database: bool = True) -> list[str]:
         sql_type = dict(TABLES[table]["columns"])[column]
         statements.append(
             f"ALTER TABLE {qualified(table)} ADD COLUMN IF NOT EXISTS {column.upper()} {sql_type}"
+        )
+    for table, started in RUN_ID_FROM.items():
+        statements.append(
+            f"UPDATE {qualified(table)} SET RUN_ID = TO_VARCHAR(CONVERT_TIMEZONE('UTC', {started}),"
+            """ 'YYYYMMDD"T"HH24MISS"Z"') WHERE RUN_ID IS NULL"""
         )
     return statements

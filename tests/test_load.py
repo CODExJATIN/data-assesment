@@ -36,6 +36,7 @@ def test_collect_fills_tables_and_the_file_log():
             "loaded_at": STARTED,
             "file_hash": None,
             "parser_version": None,
+            "run_id": "20261211T090000Z",
         }
     ]
     assert batch.loaded == 1 and batch.quarantined == 0
@@ -114,9 +115,34 @@ def test_the_file_log_records_hash_and_parser_version():
     assert (log["file_hash"], log["parser_version"]) == ("abc123", "v1")
 
 
-def test_the_batch_summary_counts_the_whole_batch_from_the_file_log():
+def test_the_run_summary_counts_this_runs_files_and_is_appended():
     from irs990.load.load import batch_sql
 
-    insert = batch_sql()[1]
-    assert "FROM LOGS.FILE_LOAD_LOG WHERE BATCH_ID = %(batch_id)s" in insert
-    assert "COUNT_IF(STATUS = 'loaded')" in insert
+    statements = batch_sql()
+    assert len(statements) == 1
+    assert statements[0].startswith("INSERT INTO LOGS.LOAD_BATCH (")
+    assert "FROM LOGS.FILE_LOAD_LOG WHERE RUN_ID = %(run_id)s" in statements[0]
+    assert "COALESCE(COUNT_IF(STATUS = 'loaded'), 0)" in statements[0]
+
+
+def test_the_logs_are_only_ever_appended_to():
+    from irs990.load.load import batch_sql
+
+    for statement in [*swap_sql(), *batch_sql()]:
+        for log in ("LOAD_BATCH", "FILE_LOAD_LOG"):
+            assert not statement.startswith(f"DELETE FROM LOGS.{log}")
+            assert not statement.startswith(f"UPDATE LOGS.{log}")
+    assert any(s.startswith("INSERT INTO LOGS.FILE_LOAD_LOG (") for s in swap_sql())
+
+
+def test_the_run_id_is_the_start_time_in_utc():
+    eastern = timezone(timedelta(hours=-5))
+    batch = collect([], "B1", datetime(2026, 12, 11, 4, 0, 5, tzinfo=eastern))
+    assert batch.run_id == "20261211T090005Z"
+
+
+def test_the_latest_attempt_of_a_file_decides_if_it_is_loaded():
+    from irs990.load.load import LOADED_FILES_SQL
+
+    qualify = LOADED_FILES_SQL.split("QUALIFY")[1]
+    assert "ORDER BY LOADED_AT DESC) = 1 AND STATUS = 'loaded'" in qualify

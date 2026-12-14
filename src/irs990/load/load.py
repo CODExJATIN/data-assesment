@@ -9,7 +9,7 @@ from pathlib import Path
 from irs990.load.check import assert_unique, read_state
 from irs990.load.connect import Target, connect, load_env
 from irs990.load.rules import after_load_sql
-from irs990.load.schema import ANALYTICS_TABLES, LOGS, STAGING, TABLES, qualified
+from irs990.load.schema import ANALYTICS_TABLES, LOGS, RUN_ID_FORMAT, STAGING, TABLES, qualified
 from irs990.load.version import file_hash, parser_version, plan
 from irs990.parse.run import FileResult, iter_results
 
@@ -24,6 +24,10 @@ class Batch:
     hashes: dict[str, str] = field(default_factory=dict)
     version: str | None = None
     rows: dict[str, list[dict]] = field(default_factory=lambda: {t: [] for t in STAGED})
+
+    @property
+    def run_id(self) -> str:
+        return self.started_at.astimezone(UTC).strftime(RUN_ID_FORMAT)
 
     @property
     def loaded(self) -> int:
@@ -59,6 +63,7 @@ def add_file(batch: Batch, result: FileResult, by_source: dict[str, str]) -> Non
             "loaded_at": batch.started_at,
             "file_hash": batch.hashes.get(result.file_name),
             "parser_version": batch.version,
+            "run_id": batch.run_id,
         }
     )
     if not result.loaded:
@@ -127,17 +132,15 @@ def staged_select(table: str) -> str:
 
 
 def swap_sql() -> list[str]:
-    run_ids = f"SELECT OBJECT_ID FROM {STAGING}.FILE_LOAD_LOG WHERE OBJECT_ID IS NOT NULL"
+    this_run = f"SELECT OBJECT_ID FROM {STAGING}.FILE_LOAD_LOG WHERE OBJECT_ID IS NOT NULL"
     statements = ["BEGIN"]
     for table in ANALYTICS_TABLES:
-        statements.append(f"DELETE FROM {qualified(table)} WHERE OBJECT_ID IN ({run_ids})")
+        statements.append(f"DELETE FROM {qualified(table)} WHERE OBJECT_ID IN ({this_run})")
         statements.append(f"INSERT INTO {qualified(table)} {staged_select(table)}")
     statements += [
-        f"DELETE FROM {LOGS}.DATA_QUALITY_ISSUE WHERE OBJECT_ID IN ({run_ids})",
+        f"DELETE FROM {LOGS}.DATA_QUALITY_ISSUE WHERE OBJECT_ID IN ({this_run})",
         f"INSERT INTO {LOGS}.DATA_QUALITY_ISSUE SELECT * FROM {STAGING}.DATA_QUALITY_ISSUE",
-        f"DELETE FROM {LOGS}.FILE_LOAD_LOG t USING {STAGING}.FILE_LOAD_LOG s"
-        " WHERE t.BATCH_ID = s.BATCH_ID AND t.FILE_NAME = s.FILE_NAME",
-        f"INSERT INTO {LOGS}.FILE_LOAD_LOG SELECT * FROM {STAGING}.FILE_LOAD_LOG",
+        append_sql("FILE_LOAD_LOG"),
         *batch_sql(),
         *after_load_sql(),
         "COMMIT",
@@ -145,20 +148,27 @@ def swap_sql() -> list[str]:
     return statements
 
 
+def columns(table: str) -> str:
+    return ", ".join(name.upper() for name, _ in TABLES[table]["columns"])
+
+
+def append_sql(table: str) -> str:
+    return f"INSERT INTO {LOGS}.{table} ({columns(table)}) SELECT {columns(table)} FROM {STAGING}.{table}"
+
+
 def batch_sql() -> list[str]:
     return [
-        f"DELETE FROM {LOGS}.LOAD_BATCH WHERE BATCH_ID = %(batch_id)s",
-        f"INSERT INTO {LOGS}.LOAD_BATCH"
+        f"INSERT INTO {LOGS}.LOAD_BATCH ({columns('LOAD_BATCH')})"
         " SELECT %(batch_id)s, %(started_at)s, CURRENT_TIMESTAMP(), COUNT(*),"
-        " COUNT_IF(STATUS = 'loaded'), COUNT_IF(STATUS = 'quarantined'), %(skipped)s"
-        f" FROM {LOGS}.FILE_LOAD_LOG WHERE BATCH_ID = %(batch_id)s",
+        " COALESCE(COUNT_IF(STATUS = 'loaded'), 0), COALESCE(COUNT_IF(STATUS = 'quarantined'), 0),"
+        " %(skipped)s, %(run_id)s"
+        f" FROM {LOGS}.FILE_LOAD_LOG WHERE RUN_ID = %(run_id)s",
     ]
 
 
 LOADED_FILES_SQL = f"""
 SELECT FILE_NAME, FILE_HASH, PARSER_VERSION FROM {LOGS}.FILE_LOAD_LOG
-WHERE STATUS = 'loaded'
-QUALIFY ROW_NUMBER() OVER (PARTITION BY FILE_NAME ORDER BY LOADED_AT DESC) = 1
+QUALIFY ROW_NUMBER() OVER (PARTITION BY FILE_NAME ORDER BY LOADED_AT DESC) = 1 AND STATUS = 'loaded'
 """
 
 
@@ -218,6 +228,7 @@ def main(argv: list[str] | None = None) -> None:
             "batch_id": batch.batch_id,
             "started_at": batch.started_at,
             "skipped": len(skipped),
+            "run_id": batch.run_id,
         }
         if not todo:
             run_sql(conn, ["BEGIN", *batch_sql(), "COMMIT"], params)

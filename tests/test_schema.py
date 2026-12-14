@@ -39,3 +39,16 @@ def test_setup_can_run_twice():
 def test_existing_database_is_not_created_again():
     statements = setup_sql("IRS990", create_database=False)
     assert statements[0] == "USE DATABASE IRS990"
+
+
+def test_existing_log_rows_get_a_run_id_from_their_start_time():
+    updates = [s for s in setup_sql("IRS990") if s.startswith("UPDATE")]
+    assert len(updates) == 2
+    assert all("SET RUN_ID =" in s and s.endswith("WHERE RUN_ID IS NULL") for s in updates)
+    assert any("LOGS.LOAD_BATCH" in s and "STARTED_AT" in s for s in updates)
+    assert any("LOGS.FILE_LOAD_LOG" in s and "LOADED_AT" in s for s in updates)
+
+
+def test_the_logs_keep_one_row_per_run():
+    assert TABLES["LOAD_BATCH"]["key"] == ["run_id"]
+    assert TABLES["FILE_LOAD_LOG"]["key"] == ["run_id", "file_name"]

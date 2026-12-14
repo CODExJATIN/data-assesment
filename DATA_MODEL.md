@@ -81,9 +81,11 @@ One row per itemized line that varies from return to return.
 
 | table | one row = | key |
 |---|---|---|
-| `load_batch` | one monthly IRS batch | `batch_id` |
-| `file_load_log` | one file in a batch, loaded or quarantined | (`batch_id`, `file_name`) |
+| `load_batch` | one run of the load (the batch it loaded, files loaded, quarantined and skipped) | `run_id` |
+| `file_load_log` | one file in one run, loaded or quarantined, with its hash and the parser version | (`run_id`, `file_name`) |
 | `data_quality_issue` | one problem found in a loaded filing (53 this batch) | (`object_id`, `rule`, `table_name`, `row_seq`) |
+
+`load_batch` and `file_load_log` are history: every run adds rows and nothing is ever deleted or updated, so every load can be looked back at. `run_id` is the run's start time in UTC, e.g. `20261214T054654Z`. The analytics tables and `data_quality_issue` hold the current state instead: a file's rows are replaced when it is reloaded.
 
 ## How the tables fit together
 
